@@ -108,12 +108,12 @@ For the requested format, prioritize its content. Still include a few useful sup
 }
 
 function supabaseConfig() {
-  return { url: (process.env.SUPABASE_URL || "").replace(/\\/$/, ""), anon: process.env.SUPABASE_ANON_KEY || "", service: process.env.SUPABASE_SERVICE_ROLE_KEY || "" };
+  return { url: (process.env.SUPABASE_URL || "").replace(/\/$/, ""), anon: process.env.SUPABASE_ANON_KEY || "", service: process.env.SUPABASE_SERVICE_ROLE_KEY || "" };
 }
 async function requireUser(req) {
   const cfg = supabaseConfig();
   if (!cfg.url || !cfg.anon || !cfg.service) throw new Error("Friends are not connected yet. Add the Supabase settings in Render.");
-  const token = (req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Please sign in to use Friends.");
   const r = await fetch(cfg.url + "/auth/v1/user", { headers: { apikey: cfg.anon, Authorization: "Bearer " + token } });
   const user = await r.json();
