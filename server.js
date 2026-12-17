@@ -129,7 +129,8 @@ async function db(cfg, table, query, method="GET", body) {
   return data;
 }
 function apiError(res, error) { return send(res, 400, { error: error.message || "Request failed." }); }
-\nconst server = http.createServer(async (req, res) => {
+
+const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && req.url === "/api/config") {
     const c = supabaseConfig();
