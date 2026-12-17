@@ -7,7 +7,7 @@ let library = JSON.parse(localStorage.getItem("studyforge-library") || "[]");
 let activeTab = "questions";
 
 function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2300)}
-function navigate(view){$$(".view").forEach(v=>v.classList.toggle("active",v.id===`view-${view}`));$$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view));$("#crumb-current").textContent=({dashboard:"Overview",create:"Create study set",library:"My study sets",results:"Study set"})[view]||"Overview";if(view==="library")renderLibrary();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$$(".view").forEach(v=>v.classList.toggle("active",v.id===`view-${view}`));$$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view));$("#crumb-current").textContent=({dashboard:"Overview",create:"Create study set",library:"My study sets",friends:"Friends",results:"Study set"})[view]||"Overview";if(view==="library")renderLibrary();window.scrollTo({top:0,behavior:"smooth"})}
 $$("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
 $$("[data-go]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.go)));
 $$("[data-mode]").forEach(b=>b.addEventListener("click",()=>{selectMode(b.dataset.mode);navigate("create")}));
