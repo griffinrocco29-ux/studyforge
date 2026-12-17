@@ -20,19 +20,29 @@ input.addEventListener("change",e=>{if(e.target.files[0])loadFile(e.target.files
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("dragover")}));
 drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)loadFile(f)});
 function loadFile(file){
- if(!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type)){toast("Please choose a PNG, JPG, WEBP, or GIF image.");return}
- if(file.size>8*1024*1024){toast("That image is over 8 MB. Try a smaller one.");return}
- const reader=new FileReader();reader.onload=()=>{uploadedData=reader.result;$("#preview").src=uploadedData;$("#preview-wrap").classList.remove("hidden");drop.querySelectorAll(":scope > :not(.preview-wrap):not(input)").forEach(x=>x.classList.add("hidden"));toast("Image added — looking good!")};reader.readAsDataURL(file)
+ const allowed=["application/pdf","image/png","image/jpeg","image/webp","image/gif"];
+ if(!allowed.includes(file.type)){toast("Choose a PDF, PNG, JPG, WEBP, or GIF file.");return}
+ const isPdf=file.type==="application/pdf", maxSize=isPdf?20*1024*1024:8*1024*1024;
+ if(file.size>maxSize){toast(isPdf?"That PDF is over 20 MB. Try a smaller one.":"That image is over 8 MB. Try a smaller one.");return}
+ const reader=new FileReader();reader.onload=()=>{
+  uploadedData={data:reader.result,mimeType:file.type,filename:file.name};
+  const isImage=file.type.startsWith("image/");
+  $("#preview").classList.toggle("hidden",!isImage);$("#pdf-preview").classList.toggle("hidden",isImage);
+  if(isImage)$("#preview").src=reader.result;else $("#pdf-filename").textContent=file.name;
+  $("#preview-wrap").classList.remove("hidden");
+  drop.querySelectorAll(":scope > :not(.preview-wrap):not(input)").forEach(x=>x.classList.add("hidden"));
+  toast(isPdf?"PDF added — ready to analyze!":"Image added — looking good!");
+ };reader.readAsDataURL(file)
 }
-function clearFile(){uploadedData=null;input.value="";$("#preview-wrap").classList.add("hidden");drop.querySelectorAll(":scope > :not(.preview-wrap):not(input)").forEach(x=>x.classList.remove("hidden"))}
+function clearFile(){uploadedData=null;input.value="";$("#preview-wrap").classList.add("hidden");$("#preview").classList.add("hidden");$("#pdf-preview").classList.add("hidden");drop.querySelectorAll(":scope > :not(.preview-wrap):not(input)").forEach(x=>x.classList.remove("hidden"))}
 $("#remove-file").addEventListener("click",e=>{e.preventDefault();e.stopPropagation();clearFile()});
 
 $("#generate-btn").addEventListener("click",async()=>{
  const error=$("#error-box");error.classList.add("hidden");
- if(!uploadedData){error.textContent="Add a photo of your notes or work first.";error.classList.remove("hidden");return}
+ if(!uploadedData){error.textContent="Upload a PDF or a photo of your notes first.";error.classList.remove("hidden");return}
  const btn=$("#generate-btn");btn.disabled=true;btn.innerHTML="✦ Reading your material…";btn.style.opacity=".7";
  try{
-  const res=await fetch("/api/study",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:uploadedData,mode:selectedMode,subject:$("#subject").value,level:$("#level").value,focus:$("#focus").value})});
+  const res=await fetch("/api/study",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileData:uploadedData.data,mimeType:uploadedData.mimeType,filename:uploadedData.filename,mode:selectedMode,subject:$("#subject").value,level:$("#level").value,focus:$("#focus").value})});
   const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not generate your study set.");
   currentResult=data;currentResult.mode=selectedMode;currentResult.createdAt=new Date().toISOString();library.unshift(currentResult);library=library.slice(0,30);localStorage.setItem("studyforge-library",JSON.stringify(library));renderResults();navigate("results");toast("Your study set is ready!");
  }catch(err){error.textContent=err.message;error.classList.remove("hidden")}
