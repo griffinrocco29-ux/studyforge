@@ -6,14 +6,14 @@ The Friends screen uses Supabase Auth + Postgres. The website can remain hosted 
 1. Create a free project at https://supabase.com/.
 2. Open **SQL Editor** in the Supabase dashboard.
 3. Open `supabase/friends-schema.sql` from this repository, copy the full contents, paste into SQL Editor, and run it.
-4. Open **Project Settings → API** (or **Data API**) and copy the Project URL, publishable/anon key, and service-role/secret key.
+4. Open **Project Settings → API** (or **Data API**) and copy the Project URL, publishable/anon key, and legacy `service_role` JWT key.
 
 ## 2. Add Render environment variables
 In the Render StudyForge service, open **Environment** and add:
 
 - `SUPABASE_URL` — the Supabase Project URL
 - `SUPABASE_ANON_KEY` — the publishable/anon key
-- `SUPABASE_SERVICE_ROLE_KEY` — the service-role/secret key
+- `SUPABASE_SERVICE_ROLE_KEY` — the legacy `service_role` JWT key (not the publishable key)
 
 Save changes and let Render redeploy. The service-role key must stay in Render only. Never paste it into browser code, GitHub, or a public chat.
 
