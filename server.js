@@ -169,6 +169,7 @@ function apiError(res, error) { return send(res, 400, { error: error.message || 
       }
       if (req.method === "POST" && url.pathname === "/api/friends/respond") {
         const body=await readBody(req), id=String(body.requestId||"");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid friend request.");
         const rows=await db(cfg,"friend_requests","select=id,sender_id,receiver_id,status&id=eq."+id+"&receiver_id=eq."+user.id+"&status=eq.pending");
         if (!rows.length) throw new Error("That request is no longer available.");
         if (body.action==="accept") {
@@ -182,6 +183,7 @@ function apiError(res, error) { return send(res, 400, { error: error.message || 
       }
       if (req.method === "DELETE" && url.pathname.startsWith("/api/friends/")) {
         const other=url.pathname.split("/").pop();
+        if (!/^[0-9a-f-]{36}$/i.test(other)) throw new Error("Invalid friend.");
         await db(cfg,"friendships","or=(and(user_a.eq."+user.id+",user_b.eq."+other+"),and(user_a.eq."+other+",user_b.eq."+user.id+"))","DELETE");
         return send(res,200,{message:"Friend removed."});
       }
