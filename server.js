@@ -15,7 +15,7 @@ const TYPES = {
 
 function send(res, status, data, type = "application/json; charset=utf-8") {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
-  res.end(typeof data === "string" ? data : JSON.stringify(data));
+  res.end(Buffer.isBuffer(data) ? data : (typeof data === "string" ? data : JSON.stringify(data)));
 }
 
 function readBody(req) {
