@@ -18,7 +18,7 @@
       <nav class="nav">
         <button class="nav-item active" data-view="dashboard"><span>⌂</span> Overview</button>
         <button class="nav-item" data-view="create"><span>＋</span> Create study set</button>
-        <button class="nav-item" data-view="library"><span>▤</span> My study sets</button>
+        <button class="nav-item" data-view="library"><span>▤</span> My study sets</button>\n        <button class="nav-item" data-view="friends"><span>♧</span> Friends</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="help-card"><div class="help-icon">✦</div><strong>Small steps add up.</strong><p>Study a little today. Thank yourself tomorrow.</p></div>
@@ -76,10 +76,35 @@
         <div class="page-heading"><div class="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My study sets</h1><p class="subhead">Your recent practice sessions live here on this device.</p></div>
         <div id="library-list" class="library-list"><div class="empty-state"><span>▤</span><h3>Your library is waiting</h3><p>Create your first study set and it will appear here.</p><button class="primary-btn" data-go="create">Create a study set</button></div></div>
       </section>
+
+      <section class="view" id="view-friends">
+        <div class="page-heading"><div class="eyebrow">STUDY TOGETHER</div><h1>Your StudyForge <span class="gradient-text">crew.</span></h1><p class="subhead">Find classmates, send friend requests, and build your study circle.</p></div>
+        <div id="friends-disabled" class="panel hidden"><h2>Friends are almost ready</h2><p class="subhead">The database connection still needs to be added in Render.</p></div>
+        <div id="friends-auth" class="panel friends-auth">
+          <div class="friends-auth-copy"><span class="hero-pill">✦ YOUR STUDY COMMUNITY</span><h2>Make studying a team sport.</h2><p>Create an account or sign in to find friends by username. Your study sets stay private on your device.</p></div>
+          <div class="friends-auth-fields">
+            <div class="auth-switch"><button class="auth-tab active" data-auth-mode="signup">Create account</button><button class="auth-tab" data-auth-mode="login">Sign in</button></div>
+            <label class="field" id="display-name-field"><span>Display name</span><input id="auth-display" maxlength="32" placeholder="Your name"></label>
+            <label class="field" id="username-field"><span>Username</span><input id="auth-username" maxlength="20" autocomplete="username" placeholder="e.g. studybuddy_24"></label>
+            <label class="field"><span>Email</span><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+            <label class="field"><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters"></label>
+            <button id="auth-submit" class="primary-btn full">Create account →</button>
+            <p id="auth-message" class="privacy-note" role="status">Use a username friends can search for.</p>
+          </div>
+        </div>
+        <div id="friends-app" class="hidden">
+          <div class="friends-toolbar"><div><strong id="friends-welcome">Welcome!</strong><small>Find your people and study together.</small></div><button id="friends-signout" class="secondary-btn">Sign out</button></div>
+          <div class="friends-grid">
+            <div class="panel"><div class="panel-heading"><div><span class="step">01</span><h2>Add a friend</h2></div></div><div class="friend-search"><input id="friend-username" placeholder="Enter their exact username"><button id="send-request" class="primary-btn">Send request</button></div><p class="privacy-note">Ask your friend for their StudyForge username.</p></div>
+            <div class="panel"><div class="panel-heading"><div><span class="step">02</span><h2>Friend requests</h2></div></div><div id="friend-requests" class="friend-list"><p class="subhead">No requests yet.</p></div></div>
+          </div>
+          <div class="panel friends-list-panel"><div class="panel-heading"><div><span class="step">03</span><h2>Your friends</h2></div><button id="refresh-friends" class="secondary-btn">Refresh</button></div><div id="friends-list" class="friend-list"><p class="subhead">Loading friends…</p></div></div>
+        </div>
+      </section>
       <footer>StudyForge <span>·</span> Built to help you learn with confidence.</footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status"></div>
-  <script src="/app.js"></script>
+  <script src="/app.js"></script>\n  <script src="/friends.js"></script>
 </body>
 </html>
