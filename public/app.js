@@ -49,7 +49,26 @@ $("#generate-btn").addEventListener("click",async()=>{
  finally{btn.disabled=false;btn.innerHTML='Generate with AI <span>→</span>';btn.style.opacity="1"}
 });
 
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+$("#demo-btn").addEventListener("click",()=>{
+ currentResult={
+  title:"Algebra 1 — Solving Equations",subject:"Algebra 1",mode:"worksheet",createdAt:new Date().toISOString(),
+  summary:"Practice isolating variables using inverse operations. Work one step at a time and check each solution by substituting it back into the original equation.",
+  keyTopics:["Inverse operations","One-step equations","Two-step equations","Checking solutions"],
+  questions:[
+   {question:"Solve: x + 7 = 19",type:"Warm-up",answer:"x = 12",explanation:"Subtract 7 from both sides: x = 19 − 7 = 12."},
+   {question:"Solve: 4x = 28",type:"Practice",answer:"x = 7",explanation:"Divide both sides by 4: x = 28 ÷ 4 = 7."},
+   {question:"Solve: 3x + 5 = 20",type:"Practice",answer:"x = 5",explanation:"Subtract 5: 3x = 15. Divide by 3: x = 5."},
+   {question:"Solve: 2(x − 4) = 18",type:"Challenge",answer:"x = 13",explanation:"Divide by 2: x − 4 = 9. Add 4: x = 13."}
+  ],
+  flashcards:[{front:"What is an inverse operation?",back:"An operation that undoes another operation, such as addition and subtraction."},{front:"How do you solve 5x = 30?",back:"Divide both sides by 5. x = 6."},{front:"How can you check a solution?",back:"Substitute your value for the variable in the original equation and verify both sides are equal."}],
+  methods:[{name:"Solve in reverse order",why:"Undo operations in the reverse order they were applied.",steps:["Undo addition or subtraction first.","Undo multiplication or division next.","Check your answer in the original equation."]}],
+  answerKey:[{number:1,answer:"x = 12",explanation:"19 − 7 = 12."},{number:2,answer:"x = 7",explanation:"28 ÷ 4 = 7."},{number:3,answer:"x = 5",explanation:"(20 − 5) ÷ 3 = 5."},{number:4,answer:"x = 13",explanation:"18 ÷ 2 + 4 = 13."}]
+ };
+ library.unshift(currentResult);library=library.slice(0,30);localStorage.setItem("studyforge-library",JSON.stringify(library));
+ renderResults();navigate("results");toast("Free sample loaded — no AI credits used!");
+});
+\nfunction esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function renderResults(){
  $("#result-title").textContent=currentResult.title||"Your study set";
  $("#result-subtitle").textContent=`${currentResult.subject||"Study material"} · ${new Date(currentResult.createdAt||Date.now()).toLocaleDateString()}`;
