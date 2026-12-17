@@ -4,7 +4,7 @@ const path = require("node:path");
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = path.join(__dirname, "public");
-const MAX_BODY = 12 * 1024 * 1024;
+const MAX_BODY = 32 * 1024 * 1024; // Allows PDFs up to 20 MB after base64 encoding.
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -24,7 +24,7 @@ function readBody(req) {
     req.on("data", chunk => {
       body += chunk;
       if (body.length > MAX_BODY) {
-        reject(new Error("Upload is too large. Try a smaller image."));
+        reject(new Error("Upload is too large. Use a PDF under 20 MB or an image under 8 MB."));
         req.destroy();
       }
     });
@@ -51,10 +51,11 @@ async function makeStudySet(payload) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("AI is not connected yet. Add OPENAI_API_KEY to your environment to enable real AI generation.");
 
-  const { image, mimeType, mode, subject, level, focus } = payload;
-  if (!image || !/^data:image\/(png|jpeg|webp|gif);base64,/.test(image)) {
-    throw new Error("Please upload a PNG, JPG, WEBP, or GIF image.");
-  }
+  const { fileData, mimeType, filename, mode, subject, level, focus } = payload;
+  const isPdf = mimeType === "application/pdf" && typeof fileData === "string" && fileData.startsWith("data:application/pdf;base64,");
+  const allowedImages = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  const isImage = allowedImages.includes(mimeType) && typeof fileData === "string" && fileData.startsWith(`data:${mimeType};base64,`);
+  if (!isPdf && !isImage) throw new Error("Please upload a PDF, PNG, JPG, WEBP, or GIF file.");
 
   const modeInstructions = {
     worksheet: "Create a printable practice worksheet with a mix of recall, application, and challenge questions. Include an answer key separately.",
@@ -62,9 +63,9 @@ async function makeStudySet(payload) {
     quiz: "Create a 10-question practice quiz with varied question types, answer choices where useful, and a separate answer key with explanations.",
     study: "Create a practical study plan using active recall, spaced repetition, interleaving, and short focused sessions. Include a mini practice activity."
   };
-
-  const prompt = `You are StudyForge, a supportive learning coach. Analyze the uploaded student work carefully.
-Subject: ${subject || "Infer from the image"}
+  const prompt = `You are StudyForge, a supportive learning coach. Carefully analyze the uploaded student material, including diagrams, charts, worked examples, and page layouts when visible.
+Source file: ${filename || "Uploaded study material"}
+Subject: ${subject || "Infer from the uploaded material"}
 Student level: ${level || "High school"}
 Study format: ${modeInstructions[mode] || modeInstructions.worksheet}
 Extra focus: ${focus || "Focus on the most important concepts shown."}
@@ -82,45 +83,29 @@ Return ONLY valid JSON with this shape:
 }
 For the requested format, prioritize its content. Still include a few useful supporting ideas in the other fields. Make questions age-appropriate, accurate, and based on the uploaded material. Do not invent unreadable details; mention uncertainty in the summary. Encourage learning rather than simply doing graded work for the student.`;
 
+  const content = isPdf
+    ? [
+        { type: "input_file", filename: filename || "study-material.pdf", file_data: fileData, detail: "high" },
+        { type: "input_text", text: prompt }
+      ]
+    : [
+        { type: "input_text", text: prompt },
+        { type: "input_image", image_url: fileData, detail: "high" }
+      ];
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: process.env.AI_MODEL || "gpt-6.3-astra",
-      input: [{
-        role: "user",
-        content: [
-          { type: "input_text", text: prompt },
-          { type: "input_image", image_url: image, detail: "high" }
-        ]
-      }]
-    })
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: process.env.AI_MODEL || "gpt-6.3-astra", input: [{ role: "user", content }] })
   });
-
   const data = await response.json();
-  if (!response.ok) {
-    const message = data?.error?.message || "The AI service could not complete the request.";
-    throw new Error(message);
-  }
-  // The raw Responses API returns generated text inside output[].content[].
-  // output_text is a convenience property provided by some SDKs, not the raw HTTP JSON.
-  const output = (data.output || [])
-    .filter(item => item.type === "message" && item.role === "assistant")
-    .flatMap(item => item.content || [])
-    .filter(part => part.type === "output_text" && typeof part.text === "string")
-    .map(part => part.text)
-    .join("\n")
-    .trim() || data.output_text || "";
+  if (!response.ok) throw new Error(data?.error?.message || "The AI service could not complete the request.");
+  const output = (data.output || []).filter(item => item.type === "message" && item.role === "assistant").flatMap(item => item.content || []).filter(part => part.type === "output_text" && typeof part.text === "string").map(part => part.text).join("\n").trim() || data.output_text || "";
   if (!output) {
     const refusal = (data.output || []).flatMap(item => item.content || []).find(part => part.type === "refusal");
     throw new Error(refusal?.refusal || "The AI returned an empty response. Please try again.");
   }
   return safeJson(output);
 }
-
 const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && req.url === "/api/study") {
     try {
