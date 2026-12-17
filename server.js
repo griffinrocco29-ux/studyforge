@@ -106,8 +106,89 @@ For the requested format, prioritize its content. Still include a few useful sup
   }
   return safeJson(output);
 }
-const server = http.createServer(async (req, res) => {
-  if (req.method === "POST" && req.url === "/api/study") {
+
+function supabaseConfig() {
+  return { url: (process.env.SUPABASE_URL || "").replace(/\\/$/, ""), anon: process.env.SUPABASE_ANON_KEY || "", service: process.env.SUPABASE_SERVICE_ROLE_KEY || "" };
+}
+async function requireUser(req) {
+  const cfg = supabaseConfig();
+  if (!cfg.url || !cfg.anon || !cfg.service) throw new Error("Friends are not connected yet. Add the Supabase settings in Render.");
+  const token = (req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  if (!token) throw new Error("Please sign in to use Friends.");
+  const r = await fetch(cfg.url + "/auth/v1/user", { headers: { apikey: cfg.anon, Authorization: "Bearer " + token } });
+  const user = await r.json();
+  if (!r.ok || !user.id) throw new Error("Your session expired. Please sign in again.");
+  return { user, cfg };
+}
+async function db(cfg, table, query, method="GET", body) {
+  const r = await fetch(cfg.url + "/rest/v1/" + table + (query ? "?" + query : ""), {
+    method, headers: { apikey: cfg.service, Authorization: "Bearer " + cfg.service, "Content-Type": "application/json", Prefer: method === "POST" ? "return=representation" : "return=representation" }, ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || data.details || "Database request failed.");
+  return data;
+}
+function apiError(res, error) { return send(res, 400, { error: error.message || "Request failed." }); }
+\nconst server = http.createServer(async (req, res) => {
+
+  if (req.method === "GET" && req.url === "/api/config") {
+    const c = supabaseConfig();
+    return send(res, 200, { supabaseUrl: c.url, supabaseAnonKey: c.anon, friendsEnabled: !!(c.url && c.anon && c.service) });
+  }
+  if (req.url.startsWith("/api/friends")) {
+    try {
+      const { user, cfg } = await requireUser(req);
+      const url = new URL(req.url, "http://localhost");
+      if (req.method === "GET" && url.pathname === "/api/friends") {
+        const rows = await db(cfg, "friendships", "select=user_a,user_b&or=(user_a.eq."+user.id+",user_b.eq."+user.id+")");
+        const ids = [...new Set(rows.map(x => x.user_a === user.id ? x.user_b : x.user_a))];
+        const profiles = ids.length ? await db(cfg, "profiles", "select=id,username,display_name&id=in.("+ids.join(",")+")") : [];
+        return send(res, 200, { friends: profiles });
+      }
+      if (req.method === "GET" && url.pathname === "/api/friends/requests") {
+        const incoming = await db(cfg, "friend_requests", "select=id,sender_id,created_at&receiver_id=eq."+user.id+"&status=eq.pending&order=created_at.desc");
+        const outgoing = await db(cfg, "friend_requests", "select=id,receiver_id,created_at&sender_id=eq."+user.id+"&status=eq.pending&order=created_at.desc");
+        const ids = [...new Set([...incoming.map(x=>x.sender_id), ...outgoing.map(x=>x.receiver_id)])];
+        const profiles = ids.length ? await db(cfg, "profiles", "select=id,username,display_name&id=in.("+ids.join(",")+")") : [];
+        const byId = Object.fromEntries(profiles.map(p=>[p.id,p]));
+        return send(res, 200, { incoming: incoming.map(x=>({...x, profile:byId[x.sender_id]})), outgoing: outgoing.map(x=>({...x, profile:byId[x.receiver_id]})) });
+      }
+      if (req.method === "POST" && url.pathname === "/api/friends/request") {
+        const body = await readBody(req), username = String(body.username||"").trim().replace(/^@/,"").toLowerCase();
+        if (!/^[a-z0-9_]{3,20}$/.test(username)) throw new Error("Usernames must be 3–20 letters, numbers, or underscores.");
+        const found = await db(cfg,"profiles","select=id,username,display_name&username=eq."+encodeURIComponent(username));
+        if (!found.length) throw new Error("No StudyForge user found with that username.");
+        const target = found[0];
+        if (target.id === user.id) throw new Error("You can't add yourself.");
+        const existing = await db(cfg,"friendships","select=user_a,user_b&or=(and(user_a.eq."+user.id+",user_b.eq."+target.id+"),and(user_a.eq."+target.id+",user_b.eq."+user.id+"))");
+        if (existing.length) throw new Error("You're already friends.");
+        const pending = await db(cfg,"friend_requests","select=id,sender_id,receiver_id&status=eq.pending&or=(and(sender_id.eq."+user.id+",receiver_id.eq."+target.id+"),and(sender_id.eq."+target.id+",receiver_id.eq."+user.id+"))");
+        if (pending.length) throw new Error("A friend request is already pending between you.");
+        await db(cfg,"friend_requests","", "POST", {sender_id:user.id,receiver_id:target.id,status:"pending"});
+        return send(res,200,{message:"Friend request sent!",profile:target});
+      }
+      if (req.method === "POST" && url.pathname === "/api/friends/respond") {
+        const body=await readBody(req), id=String(body.requestId||"");
+        const rows=await db(cfg,"friend_requests","select=id,sender_id,receiver_id,status&id=eq."+id+"&receiver_id=eq."+user.id+"&status=eq.pending");
+        if (!rows.length) throw new Error("That request is no longer available.");
+        if (body.action==="accept") {
+          const r=rows[0], a=[r.sender_id,r.receiver_id].sort();
+          await db(cfg,"friendships","","POST",{user_a:a[0],user_b:a[1]});
+          await db(cfg,"friend_requests","id=eq."+id,"PATCH",{status:"accepted"});
+          return send(res,200,{message:"Friend added!"});
+        }
+        await db(cfg,"friend_requests","id=eq."+id,"PATCH",{status:"declined"});
+        return send(res,200,{message:"Request declined."});
+      }
+      if (req.method === "DELETE" && url.pathname.startsWith("/api/friends/")) {
+        const other=url.pathname.split("/").pop();
+        await db(cfg,"friendships","or=(and(user_a.eq."+user.id+",user_b.eq."+other+"),and(user_a.eq."+other+",user_b.eq."+user.id+"))","DELETE");
+        return send(res,200,{message:"Friend removed."});
+      }
+      return send(res,404,{error:"Not found"});
+    } catch(error) { return apiError(res,error); }
+  }
+\n  if (req.method === "POST" && req.url === "/api/study") {
     try {
       const payload = await readBody(req);
       const result = await makeStudySet(payload);
