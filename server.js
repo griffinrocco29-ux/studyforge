@@ -105,8 +105,19 @@ For the requested format, prioritize its content. Still include a few useful sup
     const message = data?.error?.message || "The AI service could not complete the request.";
     throw new Error(message);
   }
-  const output = data.output_text || "";
-  if (!output) throw new Error("The AI returned an empty response. Please try again.");
+  // The raw Responses API returns generated text inside output[].content[].
+  // output_text is a convenience property provided by some SDKs, not the raw HTTP JSON.
+  const output = (data.output || [])
+    .filter(item => item.type === "message" && item.role === "assistant")
+    .flatMap(item => item.content || [])
+    .filter(part => part.type === "output_text" && typeof part.text === "string")
+    .map(part => part.text)
+    .join("\n")
+    .trim() || data.output_text || "";
+  if (!output) {
+    const refusal = (data.output || []).flatMap(item => item.content || []).find(part => part.type === "refusal");
+    throw new Error(refusal?.refusal || "The AI returned an empty response. Please try again.");
+  }
   return safeJson(output);
 }
 
